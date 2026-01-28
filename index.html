@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Meri Online Shop</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body{font-family:Arial;background:#eef1f5;margin:0;padding:10px;max-width:900px;margin:auto}
+    h1,h2{text-align:center}
+    input,select,button{padding:8px;width:100%;margin:6px 0}
+    button{background:#ff9900;border:none;color:#000;font-weight:bold;border-radius:6px}
+    button:hover{background:#f3a847}
+    .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .card{background:#fff;border-radius:10px;padding:10px;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:.3s}
+    .card:hover{transform:scale(1.03)}
+    img{width:100%;max-height:160px;object-fit:cover;border-radius:6px}
+    .cart,.history{background:#fff;border-radius:10px;padding:10px;margin-top:10px}
+    .row{display:flex;justify-content:space-between;align-items:center}
+    .danger{background:#dc3545;color:#fff}
+    .success{background:#28a745;color:#fff}
+    .checkout{background:#fff;padding:10px;border-radius:10px;margin-top:10px}
+  </style>
+</head>
+<body>
+
+<h1>🛒 Meri Online Shop</h1>
+
+<h2>➕ Add Product</h2>
+<input id="name" placeholder="Product Name">
+<input id="price" type="number" placeholder="Price ₹">
+<input id="image" type="file" accept="image/*">
+<button onclick="addProduct()">Add Product</button>
+
+<h2>📦 Products</h2>
+<div id="products" class="grid"></div>
+
+<h2>🛍️ Cart</h2>
+<div id="cart" class="cart"></div>
+
+<div class="checkout">
+  <p><b>Subtotal:</b> ₹<span id="subtotal">0</span></p>
+  <p><b>Discount:</b> 5%</p>
+  <p><b>Tax:</b> 18%</p>
+  <h3>Total: ₹<span id="total">0</span></h3>
+
+  <h3>💳 Pay To (Saved)</h3>
+  <select id="method">
+    <option>GPay</option>
+    <option>PhonePe</option>
+    <option>PayTM</option>
+    <option>Razorpay (Soon)</option>
+  </select>
+
+  <input id="merchant" placeholder="Your Payment Number">
+  <button class="success" onclick="placeOrder()">Place Order</button>
+</div>
+
+<h2>📜 Order History</h2>
+<div id="history" class="history"></div>
+
+<script>
+/* ====== STORAGE ====== */
+let products=JSON.parse(localStorage.getItem("products"))||[];
+let cart=JSON.parse(localStorage.getItem("cart"))||[];
+let orders=JSON.parse(localStorage.getItem("orders"))||[];
+
+/* 🔒 MERCHANT PAYMENT (PRE-SAVED) */
+let merchantNumber=localStorage.getItem("merchantNumber")||"9067134521";
+document.getElementById("merchant").value=merchantNumber;
+
+/* ====== RENDER ====== */
+function renderProducts(){
+  let p=document.getElementById("products"); p.innerHTML="";
+  products.forEach((x,i)=>{
+    p.innerHTML+=`
+    <div class="card">
+      <img src="${x.img}">
+      <h4>${x.name}</h4>
+      <p>₹${x.price}</p>
+      <button onclick="addToCart(${i})">Add to Cart</button>
+      <button class="danger" onclick="removeProduct(${i})">Remove</button>
+    </div>`;
+  });
+}
+
+function renderCart(){
+  let c=document.getElementById("cart"); c.innerHTML="";
+  let sub=0;
+  cart.forEach((x,i)=>{
+    sub+=x.price*x.qty;
+    c.innerHTML+=`
+    <div class="row">
+      <span>${x.name} (x${x.qty})</span>
+      <input type="number" min="1" value="${x.qty}" onchange="updateQty(${i},this.value)">
+      <button class="danger" onclick="removeCart(${i})">X</button>
+    </div>`;
+  });
+  document.getElementById("subtotal").innerText=sub;
+  let total=(sub*0.95)*1.18;
+  document.getElementById("total").innerText=Math.round(total);
+}
+
+/* ====== ACTIONS ====== */
+function addProduct(){
+  let n=name.value,p=+price.value,f=image.files[0];
+  if(!n||!p||!f) return alert("Fill all");
+  let r=new FileReader();
+  r.onload=e=>{
+    products.push({name:n,price:p,img:e.target.result});
+    localStorage.setItem("products",JSON.stringify(products));
+    renderProducts();
+  }
+  r.readAsDataURL(f);
+}
+
+function addToCart(i){
+  let p={...products[i],qty:1};
+  cart.push(p);
+  localStorage.setItem("cart",JSON.stringify(cart));
+  renderCart();
+}
+
+function updateQty(i,v){
+  cart[i].qty=+v;
+  localStorage.setItem("cart",JSON.stringify(cart));
+  renderCart();
+}
+
+function removeCart(i){
+  cart.splice(i,1);
+  localStorage.setItem("cart",JSON.stringify(cart));
+  renderCart();
+}
+
+function removeProduct(i){
+  products.splice(i,1);
+  localStorage.setItem("products",JSON.stringify(products));
+  renderProducts();
+}
+
+function placeOrder(){
+  if(cart.length==0) return alert("Cart empty");
+  merchantNumber=merchant.value;
+  localStorage.setItem("merchantNumber",merchantNumber);
+
+  let order={
+    items:cart,
+    total:total.innerText,
+    pay:method.value+" : "+merchantNumber,
+    date:new Date().toLocaleString()
+  };
+  orders.push(order);
+  localStorage.setItem("orders",JSON.stringify(orders));
+  cart=[];
+  localStorage.setItem("cart","[]");
+  renderCart(); renderHistory();
+  alert("Order placed! Customer pay kare: "+merchantNumber);
+}
+
+function renderHistory(){
+  let h=history; h.innerHTML="";
+  orders.forEach((o,i)=>{
+    h.innerHTML+=`
+    <p><b>#${i+1}</b> ₹${o.total}<br>${o.pay}<br>${o.date}</p><hr>`;
+  });
+}
+
+/* INIT */
+renderProducts(); renderCart(); renderHistory();
+</script>
+
+</body>
+</html>
